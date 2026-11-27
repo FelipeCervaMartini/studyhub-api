@@ -21,7 +21,7 @@ start() {
 
 # Testa se a API responde e fala com o banco (o wget roda dentro do container, então o servidor nem precisa de curl).
 smoke_test() {
-  docker compose -f "$COMPOSE_FILE" exec -T api wget -qO- http://127.0.0.1:3000/health/ready
+  API_IMAGE="$1" docker compose -f "$COMPOSE_FILE" exec -T api wget -qO- http://127.0.0.1:3000/health/ready
 }
 
 # Primeira execução: gera a senha do banco direto no servidor, ela nunca sai daqui.
@@ -38,7 +38,7 @@ log "versão nova:  ${NEW_IMAGE}"
 # Baixa antes de trocar: se o download falhar, a versão atual continua no ar.
 API_IMAGE="$NEW_IMAGE" docker compose -f "$COMPOSE_FILE" pull api
 
-if start "$NEW_IMAGE" && smoke_test; then
+if start "$NEW_IMAGE" && smoke_test "$NEW_IMAGE"; then
   echo
   echo "$NEW_IMAGE" > "$RELEASE_FILE"
   # Limpeza: mantém só a versão nova e a anterior (para um rollback rápido) e apaga as mais antigas.
@@ -54,7 +54,7 @@ API_IMAGE="$NEW_IMAGE" docker compose -f "$COMPOSE_FILE" logs --no-color --tail 
 
 if [ -n "$PREVIOUS_IMAGE" ] && [ "$PREVIOUS_IMAGE" != "$NEW_IMAGE" ]; then
   log "rollback: voltando para ${PREVIOUS_IMAGE}"
-  if start "$PREVIOUS_IMAGE" && smoke_test; then
+  if start "$PREVIOUS_IMAGE" && smoke_test "$PREVIOUS_IMAGE"; then
     echo
     log "rollback concluído, a versão anterior está no ar"
   else
